@@ -19,7 +19,7 @@ const GENERATED = new Set(["bin_definitions", "test_program_specs", "test_item_o
 type SortKey = "source" | "retrievals" | "revised_at";
 
 /** 위키에 실제로 들어 있는 문서 전체 — 등급·담당자·검색 실적을 한 표에서. */
-export default function KnowledgeTable() {
+export default function KnowledgeTable({ onOpen, activePath }: { onOpen: (path: string) => void; activePath: string | null }) {
   const { data, isLoading } = useDocsHealth(30);
   const [q, setQ] = useState("");
   const [conf, setConf] = useState<Confidence | "">("");
@@ -66,6 +66,7 @@ export default function KnowledgeTable() {
       <p className="text-xs text-slate-400">
         최근 30일 검색 실적 기준. <b>미검색</b>은 한 번도 답변 근거가 되지 않은 문서, <b>오래됨</b>은 개정일이 지난 문서입니다.
         생성물로 표시된 문서는 생성기가 만들므로 직접 수정하면 다음 재생성 때 사라집니다.
+        <b className="ml-1 text-slate-500">행을 클릭하면 문서 본문과 링크가 열립니다.</b>
       </p>
 
       <div className="overflow-x-auto">
@@ -81,7 +82,9 @@ export default function KnowledgeTable() {
             {rows.map((d) => {
               const generated = GENERATED.has(d.category);
               return (
-                <tr key={d.source} className="border-b border-slate-100 align-top">
+                <tr key={d.source}
+                    onClick={() => onOpen(d.source)}
+                    className={`cursor-pointer border-b border-slate-100 align-top ${activePath === d.source ? "bg-blue-50" : "hover:bg-slate-50"}`}>
                   <td className="py-2 pr-3">
                     <div className="font-medium text-slate-800">{d.source}</div>
                     <div className="text-xs text-slate-400">

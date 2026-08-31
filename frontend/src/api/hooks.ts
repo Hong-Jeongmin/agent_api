@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiGet, apiPost, apiPostForm, apiPut } from "./client";
+import { apiDelete, apiGet, apiPost, apiPostForm, apiPut } from "./client";
 import type {
   AgentDetail,
   AgentSummary,
@@ -22,6 +22,7 @@ import type {
   KnowledgeDraft,
   KnowledgeGraph,
   KnowledgeOptions,
+  WikiDocument,
   WeeklyMetrics,
   OntologyTestItemDetail,
   OntologyTestItemSummary,
@@ -309,4 +310,18 @@ export function useApproveDraft() {
 export function useRejectDraft() {
   return useDraftMutation(({ id, reviewer, note }: { id: string; reviewer: string; note: string }) =>
     apiPost<KnowledgeDraft>(`/knowledge/drafts/${id}/reject`, { reviewer, note }));
+}
+
+
+/** 지식 테이블과 지식 맵이 같은 이 문서를 열어 본다. */
+export function useWikiDocument(path: string | null) {
+  return useQuery({
+    queryKey: ["wiki-document", path],
+    queryFn: () => apiGet<WikiDocument>(`/knowledge/documents/${path}`),
+    enabled: !!path,
+  });
+}
+
+export function useDeleteDraft() {
+  return useDraftMutation((id: string) => apiDelete<{ id: string; deleted: boolean }>(`/knowledge/drafts/${id}`));
 }

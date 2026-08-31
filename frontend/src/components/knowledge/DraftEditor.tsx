@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   useApproveDraft,
+  useDeleteDraft,
   useKnowledgeOptions,
   useRejectDraft,
   useSubmitDraft,
@@ -33,28 +34,36 @@ function toInput(d: KnowledgeDraft): DraftInput {
 }
 
 /** ENGR가 초안을 쓰고, 관리자가 같은 화면에서 승인·반려한다. */
-export default function DraftEditor({ draft, onMoved }: { draft: KnowledgeDraft; onMoved: (status: KnowledgeDraft["status"]) => void }) {
+export default function DraftEditor({ draft, onMoved, onDeleted }: {
+  draft: KnowledgeDraft;
+  onMoved: (status: KnowledgeDraft["status"]) => void;
+  onDeleted: () => void;
+}) {
   const { data: options } = useKnowledgeOptions();
   const update = useUpdateDraft();
   const submit = useSubmitDraft();
   const approve = useApproveDraft();
   const reject = useRejectDraft();
+  const remove = useDeleteDraft();
 
   const [form, setForm] = useState<DraftInput>(toInput(draft));
   const [reviewer, setReviewer] = useState(draft.reviewer);
   const [note, setNote] = useState("");
   const [result, setResult] = useState<string | null>(null);
   const [showMarkdown, setShowMarkdown] = useState(false);
+  // 되돌릴 수 없는 동작이라 한 번 더 묻는다 (작성한 내용이 사라진다)
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     setForm(toInput(draft));
     setReviewer(draft.reviewer);
     setNote("");
     setResult(null);
+    setConfirmDelete(false);
   }, [draft.id, draft.updated_at, draft.status]);
 
   const editable = draft.status === "draft" || draft.status === "rejected";
-  const busy = update.isPending || submit.isPending || approve.isPending || reject.isPending;
+  const busy = update.isPending || submit.isPending || approve.isPending || reject.isPending || remove.isPending;
   const validation = draft.validation;
   const errors = validation?.issues.filter((i) => i.severity === "error") ?? [];
   const warnings = validation?.issues.filter((i) => i.severity === "warning") ?? [];
@@ -209,6 +218,29 @@ export default function DraftEditor({ draft, onMoved }: { draft: KnowledgeDraft;
       {/* ---------- 액션 ---------- */}
       <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-slate-200 bg-white p-4">
         {editable && (
+          confirmDelete ? (
+            <div className="mr-auto flex items-center gap-2 rounded-md bg-rose-50 px-2 py-1">
+              <span className="text-xs text-rose-800">이 초안을 삭제할까요? 작성한 내용은 복구되지 않습니다.</span>
+              <button
+                onClick={() => remove.mutate(draft.id, { onSuccess: onDeleted })}
+                disabled={busy}
+                className="rounded-md bg-rose-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-rose-700 disabled:bg-slate-300"
+              >
+                삭제
+              </button>
+              <button onClick={() => setConfirmDelete(false)} disabled={busy}
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50">
+                취소
+              </button>
+            </div>
+          ) : (
+            <button onClick={() => setConfirmDelete(true)} disabled={busy}
+                    className="mr-auto rounded-md border border-slate-300 px-3 py-1.5 text-sm text-rose-600 hover:bg-rose-50 disabled:opacity-50">
+              초안 삭제
+            </button>
+          )
+        )}
+        {editable && (
           <>
             <button onClick={save} disabled={busy} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50">저장</button>
             <button
@@ -246,9 +278,9 @@ export default function DraftEditor({ draft, onMoved }: { draft: KnowledgeDraft;
         {draft.status === "published" && <ConfidenceChip value={draft.confidence} />}
       </div>
       {result && <p className="text-xs text-emerald-700">{result}</p>}
-      {(update.isError || submit.isError || approve.isError || reject.isError) && (
+      {(update.isError || submit.isError || approve.isError || reject.isError || remove.isError) && (
         <p className="text-xs text-rose-600">
-          {((update.error ?? submit.error ?? approve.error ?? reject.error) as Error)?.message}
+          {((update.error ?? submit.error ?? approve.error ?? reject.error ?? remove.error) as Error)?.message}
         </p>
       )}
     </div>

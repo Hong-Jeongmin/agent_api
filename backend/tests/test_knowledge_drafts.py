@@ -160,3 +160,39 @@ def test_graph_exposes_the_real_link_structure(wiki_sandbox):
     assert {"source": "concepts/a", "target": "test_item_ontology/CONT_RES"} in g["edges"]
     cont = next(n for n in g["nodes"] if n["id"] == "test_item_ontology/CONT_RES")
     assert cont["backlinks"] == 1 and cont["indexed"] is True
+
+
+# ------------------------------------------------------------------ 삭제
+
+
+def test_draft_can_be_deleted_while_editable(session, wiki_sandbox):
+    created = rk.create_draft(_body(), db=session)
+    assert rk.delete_draft(created["id"], db=session)["deleted"] is True
+    assert [d["id"] for d in rk.list_drafts(db=session)] == []
+
+
+def test_rejected_draft_can_be_deleted(session, wiki_sandbox):
+    created = rk.create_draft(_body(), db=session)
+    rk.submit_draft(created["id"], db=session)
+    rk.reject_draft(created["id"], rk.ReviewBody(reviewer="admin", note="보강 필요"), db=session)
+    assert rk.delete_draft(created["id"], db=session)["deleted"] is True
+
+
+def test_submitted_draft_cannot_be_deleted_mid_review(session, wiki_sandbox):
+    created = rk.create_draft(_body(), db=session)
+    rk.submit_draft(created["id"], db=session)
+    with pytest.raises(Exception) as exc:
+        rk.delete_draft(created["id"], db=session)
+    assert "심사 중" in str(exc.value)
+
+
+def test_published_draft_cannot_be_deleted(session, wiki_sandbox):
+    """위키 파일은 남는데 화면에서만 사라지면 추적이 끊긴다."""
+    created = rk.create_draft(_body(), db=session)
+    rk.submit_draft(created["id"], db=session)
+    approved = rk.approve_draft(created["id"], rk.ReviewBody(reviewer="admin"), db=session)
+    with pytest.raises(Exception):
+        rk.delete_draft(created["id"], db=session)
+    # 문서와 기록이 모두 남아 있다
+    assert (wiki_sandbox / approved["doc_path"]).exists()
+    assert rk.get_draft(created["id"], db=session)["status"] == "published"

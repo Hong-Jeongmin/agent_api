@@ -32,9 +32,13 @@ logger = logging.getLogger("wafer_ai_orchestrator")
 
 app = FastAPI(title="WATI — WT AI Orchestrator", version="0.1.0")
 
+# Vite가 5173을 이미 누가 쓰고 있으면 5174, 5175로 올려서 뜬다. 포트를 고정
+# 목록으로 두면 그때부터 프론트의 모든 요청이 CORS로 조용히 차단되고, 화면은
+# "데이터가 없는 것처럼" 보인다(에러도 화면에 안 뜬다). 그래서 개발용 localhost는
+# 포트를 가리지 않고 허용한다. 운영 배포 시에는 실제 도메인으로 좁혀야 한다.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],
+    allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

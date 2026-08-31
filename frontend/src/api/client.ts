@@ -49,6 +49,10 @@ export function apiPut<T>(path: string, body?: unknown): Promise<T> {
   }).then((res) => handle<T>(res));
 }
 
+export function apiDelete<T>(path: string): Promise<T> {
+  return fetch(API_BASE + path, { method: "DELETE" }).then((res) => handle<T>(res));
+}
+
 export function apiPostForm<T>(path: string, formData: FormData): Promise<T> {
   // No Content-Type header — the browser sets the multipart boundary itself.
   return fetch(API_BASE + path, { method: "POST", body: formData }).then((res) => handle<T>(res));

@@ -447,3 +447,28 @@ export interface KnowledgeGraph {
   edges: { source: string; target: string }[];
   categories: string[];
 }
+
+
+export interface WikiDocument {
+  path: string;
+  slug: string;
+  title: string;
+  category: string;
+  doc_type: string;
+  source_status: SourceStatus;
+  confidence: Confidence;
+  tags: string[];
+  sources: string[];
+  owner: string | null;
+  updated: string | null;
+  generated: boolean;
+  has_frontmatter: boolean;
+  indexed: boolean;
+  /** 이 문서가 검색 색인에서 차지하는 조각 수 — 챗봇이 실제로 검색하는 단위 */
+  chunks: number;
+  size_chars: number;
+  body: string;
+  related: { target: string; slug: string | null; title: string | null }[];
+  backlinks: { slug: string; title: string }[];
+  issues: DraftIssue[];
+}

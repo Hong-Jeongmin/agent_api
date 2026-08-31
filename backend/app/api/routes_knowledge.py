@@ -28,7 +28,9 @@ from backend.app.knowledge.drafts import (
     publish_draft,
     validate_draft,
 )
+from backend.app.rag.ingest import _chunks_for
 from backend.app.wiki import schema
+from backend.app.wiki.lint import lint_doc
 from backend.app.wiki.repository import load_wiki
 
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
@@ -103,6 +105,46 @@ def options() -> dict:
 @router.get("/graph")
 def graph() -> dict:
     return knowledge_graph()
+
+
+@router.get("/documents/{doc_path:path}")
+def document(doc_path: str) -> dict:
+    """위키에 실제로 들어 있는 문서 한 편 — 본문·frontmatter·양방향 링크.
+
+    지식 테이블과 지식 맵이 같은 이 응답을 열어 보므로, 표에서 고른 문서와 맵에서
+    누른 노드가 같은 화면으로 이어진다. `chunks`는 이 문서가 검색 색인에서 차지하는
+    조각 수로, 문서와 챗봇이 실제로 검색하는 단위를 연결해 준다.
+    """
+    wiki = load_wiki()
+    doc = wiki.get(doc_path.removesuffix(".md"))
+    if doc is None:
+        raise HTTPException(404, f"위키 문서를 찾을 수 없습니다: {doc_path}")
+
+    related = []
+    for target in doc.related:
+        resolved = wiki.resolve(target)
+        related.append({
+            "target": target,
+            "slug": resolved,
+            "title": wiki.docs[resolved].title if resolved else None,
+        })
+    backlinks = [{"slug": s, "title": wiki.docs[s].title} for s in wiki.backlinks.get(doc.slug, [])]
+    indexed = doc.category not in schema.RETRIEVAL_EXCLUDED_CATEGORIES
+
+    return {
+        "path": doc.path, "slug": doc.slug, "title": doc.title, "category": doc.category,
+        "doc_type": doc.type, "source_status": doc.source_status, "confidence": doc.confidence,
+        "tags": doc.tags, "sources": doc.sources, "owner": doc.owner, "updated": doc.updated,
+        "generated": doc.generated, "has_frontmatter": doc.has_frontmatter,
+        "indexed": indexed,
+        "chunks": len(_chunks_for(doc)) if indexed else 0,
+        "size_chars": len(doc.body),
+        "body": doc.body,
+        "related": related,
+        "backlinks": backlinks,
+        "issues": [{"severity": i.severity, "code": i.code, "message": i.message}
+                   for i in lint_doc(wiki, doc)],
+    }
 
 
 @router.get("/drafts")
@@ -202,6 +244,27 @@ def reject_draft(draft_id: str, body: ReviewBody, db: Session = Depends(get_db))
     draft.updated_at = datetime.now(timezone.utc)
     db.commit()
     return _dict(draft, with_validation=True)
+
+
+@router.delete("/drafts/{draft_id}")
+def delete_draft(draft_id: str, db: Session = Depends(get_db)) -> dict:
+    """작성 중·반려 상태의 초안만 삭제한다.
+
+    승인된(published) 초안을 지우면 위키 파일은 그대로 남아 챗봇이 계속 인용하는데
+    화면에서는 사라져 추적이 끊긴다. 심사 중(submitted)인 것도 관리자가 보고 있는
+    사이 사라지면 안 되므로, 먼저 반려를 받아 편집 상태로 돌아와야 한다.
+    """
+    draft = _get(db, draft_id)
+    if draft.status not in EDITABLE:
+        raise HTTPException(
+            409,
+            "승인된 지식은 삭제할 수 없습니다 (위키 문서가 남아 추적이 끊깁니다)."
+            if draft.status == STATUS_PUBLISHED
+            else "승인 심사 중인 초안은 삭제할 수 없습니다 — 반려를 받은 뒤 삭제하세요.",
+        )
+    db.delete(draft)
+    db.commit()
+    return {"id": draft_id, "deleted": True}
 
 
 @router.get("/drafts/{draft_id}/preview")

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useCreateDraft, useDrafts } from "../api/hooks";
 import type { DraftStatus, KnowledgeDraft } from "../api/types";
 import PageShell from "../components/layout/PageShell";
@@ -7,6 +8,7 @@ import ConfidenceChip from "../components/knowledge/ConfidenceChip";
 import DraftEditor from "../components/knowledge/DraftEditor";
 import KnowledgeMap from "../components/knowledge/KnowledgeMap";
 import KnowledgeTable from "../components/knowledge/KnowledgeTable";
+import DocumentPanel from "../components/knowledge/DocumentPanel";
 import { GapsPanel } from "../components/quality/KnowledgeOpsPanel";
 import { formatDateTime } from "../lib/format";
 
@@ -57,7 +59,21 @@ function DraftRow({ draft, active, onClick }: { draft: KnowledgeDraft; active: b
  * 승인 전 초안은 위키 파일로 존재하지 않으므로 검색 자체가 불가능하다.
  */
 export default function KnowledgePage() {
-  const [tab, setTab] = useState<TabKey>("submitted");
+  // 탭과 열어 둔 문서를 URL에 둔다 — ?tab=map&doc=concepts/... 로 링크·새로고침이 가능하다
+  const [params, setParams] = useSearchParams();
+  const tab = (TABS.some((t) => t.key === params.get("tab")) ? params.get("tab") : "submitted") as TabKey;
+  const openDoc = params.get("doc");
+
+  const go = (next: { tab?: TabKey; doc?: string | null }) => {
+    const p = new URLSearchParams(params);
+    if (next.tab !== undefined) p.set("tab", next.tab);
+    if (next.doc !== undefined) { if (next.doc) p.set("doc", next.doc); else p.delete("doc"); }
+    setParams(p, { replace: false });
+  };
+  const setTab = (t: TabKey) => go({ tab: t });
+  // 표는 파일 경로(.md 포함), 맵은 slug를 쓴다 — 링크는 slug로 통일하고 표에서만 붙인다
+  const openPath = (v: string) => go({ doc: v.endsWith(".md") ? v : `${v}.md` });
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [origin, setOrigin] = useState<"" | "manual" | "feedback">("");
   const isDraftTab = DRAFT_TABS.includes(tab);
@@ -93,8 +109,25 @@ export default function KnowledgePage() {
         </div>
       }
     >
-      {tab === "table" ? <KnowledgeTable />
-        : tab === "map" ? <KnowledgeMap />
+      {tab === "table" || tab === "map" ? (
+        <div className="flex h-full">
+          <div className="min-w-0 flex-1 overflow-auto">
+            {tab === "table"
+              ? <KnowledgeTable onOpen={openPath} activePath={openDoc} />
+              : <KnowledgeMap onOpen={openPath} activeSlug={openDoc?.replace(/\.md$/, "") ?? null} />}
+          </div>
+          {openDoc && (
+            <DocumentPanel
+              path={openDoc}
+              inMap={tab === "map"}
+              onOpen={openPath}
+              onClose={() => go({ doc: null })}
+              onShowInMap={() => go({ tab: "map" })}
+              onShowInTable={() => go({ tab: "table" })}
+            />
+          )}
+        </div>
+      )
         : tab === "gaps" ? <div className="h-full overflow-auto"><GapsPanel /></div>
         : (
           <div className="flex h-full">
@@ -118,7 +151,11 @@ export default function KnowledgePage() {
             </div>
             {selected ? (
               // 상태가 바뀌면 그 탭으로 따라가 방금 처리한 항목을 계속 보게 한다
-              <DraftEditor draft={selected} onMoved={(s) => { setTab(s); setSelectedId(selected.id); }} />
+              <DraftEditor
+                draft={selected}
+                onMoved={(s) => { setTab(s); setSelectedId(selected.id); }}
+                onDeleted={() => setSelectedId(null)}
+              />
             ) : (
               <div className="flex flex-1 items-center justify-center text-sm text-slate-400">
                 좌측에서 항목을 선택하거나 <b className="mx-1">+ 새 지식</b>으로 시작하세요.
