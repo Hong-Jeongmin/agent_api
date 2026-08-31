@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="클리핑한 웹 문서가 WATI 챗봇 답변의 근거가 되기까지 — 수집 워크플로, Obsidian 링크 구조, 검색과 인용의 동작 원리.">
+<title>위키에서 답변까지</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@600;700&display=swap">
+<style>
+  html{color-scheme:light dark}
+  body{margin:0}
+  img{max-width:100%;height:auto}
+  [hidden]{display:none!important}
+</style>
+<style>
+  :root{
+    --ground:#F6F8F6;
+    --surface:#FFFFFF;
+    --plate:#FBFCFA;
+    --ink:#141A17;
+    --ink-soft:#3D4642;
+    --muted:#66716B;
+    --rule:#DCE3DD;
+    --rule-firm:#C3CDC6;
+    --accent:#2C6B5A;
+    --accent-soft:#E4EFE9;
+    --amber:#9C6314;
+    --amber-soft:#F6EDDD;
+    --alarm:#A6413A;
+    --alarm-soft:#F7E7E5;
+    --code-bg:#F0F3EF;
+
+    --sans:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    --serif:"Noto Serif KR",Georgia,"Apple SD Gothic Neo",serif;
+    --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --ground:#0F1210;
+      --surface:#171B18;
+      --plate:#141815;
+      --ink:#E6EAE5;
+      --ink-soft:#B8C1BA;
+      --muted:#8B968F;
+      --rule:#262C28;
+      --rule-firm:#39423C;
+      --accent:#6DBFA3;
+      --accent-soft:#1A2A24;
+      --amber:#D9A15C;
+      --amber-soft:#2A2317;
+      --alarm:#E08A82;
+      --alarm-soft:#2C1C1A;
+      --code-bg:#1C211D;
+    }
+  }
+  :root[data-theme="dark"]{
+    --ground:#0F1210;
+    --surface:#171B18;
+    --plate:#141815;
+    --ink:#E6EAE5;
+    --ink-soft:#B8C1BA;
+    --muted:#8B968F;
+    --rule:#262C28;
+    --rule-firm:#39423C;
+    --accent:#6DBFA3;
+    --accent-soft:#1A2A24;
+    --amber:#D9A15C;
+    --amber-soft:#2A2317;
+    --alarm:#E08A82;
+    --alarm-soft:#2C1C1A;
+    --code-bg:#1C211D;
+  }
+
+  *{box-sizing:border-box}
+  body{
+    background:var(--ground);
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:16px;
+    line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 24px 96px}
+  .col{max-width:64ch}
+
+  /* ---------- masthead ---------- */
+  header.mast{
+    border-bottom:1px solid var(--rule-firm);
+    padding:64px 0 28px;
+    margin-bottom:56px;
+  }
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin:0 0 18px;
+  }
+  h1{
+    font-family:var(--serif);
+    font-weight:700;
+    font-size:clamp(34px,5.4vw,52px);
+    line-height:1.18;
+    letter-spacing:-.015em;
+    margin:0 0 20px;
+    text-wrap:balance;
+  }
+  .standfirst{
+    font-size:18px;
+    line-height:1.7;
+    color:var(--ink-soft);
+    max-width:56ch;
+    margin:0;
+  }
+  .stats{
+    display:flex;flex-wrap:wrap;gap:0;
+    margin:34px 0 0;
+    border:1px solid var(--rule);
+    border-radius:2px;
+    background:var(--surface);
+    overflow:hidden;
+  }
+  .stat{
+    flex:1 1 140px;
+    padding:14px 18px;
+    border-right:1px solid var(--rule);
+  }
+  .stat:last-child{border-right:0}
+  .stat dt{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--muted);margin:0 0 4px;
+  }
+  .stat dd{
+    margin:0;font-family:var(--mono);font-size:21px;font-weight:500;
+    font-variant-numeric:tabular-nums;color:var(--ink);
+  }
+  .stat dd span{font-size:12px;color:var(--muted);margin-left:3px}
+
+  /* ---------- sections ---------- */
+  section{margin:0 0 76px;scroll-margin-top:24px}
+  .part-no{
+    font-family:var(--mono);font-size:11px;letter-spacing:.18em;
+    color:var(--accent);margin:0 0 10px;
+  }
+  h2{
+    font-family:var(--serif);font-weight:700;
+    font-size:clamp(24px,3.2vw,31px);line-height:1.3;
+    letter-spacing:-.01em;margin:0 0 8px;text-wrap:balance;
+    padding-bottom:14px;border-bottom:1px solid var(--rule-firm);
+  }
+  .sub{color:var(--muted);font-size:14.5px;margin:0 0 30px;max-width:58ch}
+  h3{
+    font-family:var(--sans);font-weight:600;font-size:17px;
+    margin:38px 0 10px;letter-spacing:-.005em;
+  }
+  p{margin:0 0 17px;max-width:64ch}
+  a{color:var(--accent);text-underline-offset:3px}
+  a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}
+  strong{font-weight:600}
+  code{
+    font-family:var(--mono);font-size:.865em;
+    background:var(--code-bg);padding:.12em .38em;border-radius:2px;
+  }
+
+  /* ---------- steps ---------- */
+  ol.steps{list-style:none;margin:26px 0 8px;padding:0;counter-reset:s}
+  ol.steps li{
+    counter-increment:s;position:relative;
+    padding:0 0 22px 52px;margin:0;
+    border-left:1px solid var(--rule-firm);
+  }
+  ol.steps li:last-child{border-left-color:transparent;padding-bottom:0}
+  ol.steps li::before{
+    content:counter(s,decimal-leading-zero);
+    position:absolute;left:-13px;top:0;
+    width:26px;height:26px;border-radius:50%;
+    background:var(--surface);border:1px solid var(--rule-firm);
+    color:var(--accent);font-family:var(--mono);font-size:10.5px;
+    display:flex;align-items:center;justify-content:center;
+    font-variant-numeric:tabular-nums;
+  }
+  ol.steps .st{font-weight:600;display:block;margin-bottom:2px}
+  ol.steps .sd{color:var(--ink-soft);font-size:14.5px;line-height:1.65}
+
+  /* ---------- figures ---------- */
+  figure{
+    margin:34px 0;padding:22px 20px 16px;
+    background:var(--plate);
+    border:1px solid var(--rule);border-radius:2px;
+  }
+  figure .fig-scroll{overflow-x:auto}
+  figure svg{display:block;max-width:100%;height:auto;min-width:520px;color:var(--ink)}
+  figcaption{
+    margin-top:16px;padding-top:12px;border-top:1px solid var(--rule);
+    font-size:13px;line-height:1.6;color:var(--muted);
+  }
+  figcaption b{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--accent);
+    display:block;margin-bottom:5px;font-weight:500;
+  }
+
+  /* ---------- tables ---------- */
+  .tw{overflow-x:auto;margin:24px 0}
+  table{border-collapse:collapse;width:100%;min-width:460px;font-size:14.5px}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--rule);vertical-align:top}
+  th{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--muted);font-weight:500;
+    border-bottom:1px solid var(--rule-firm);
+  }
+  td code{background:transparent;padding:0;color:var(--ink-soft)}
+  tbody tr:last-child td{border-bottom:0}
+
+  /* ---------- code block ---------- */
+  pre{
+    font-family:var(--mono);font-size:12.5px;line-height:1.7;
+    background:var(--code-bg);border:1px solid var(--rule);
+    border-radius:2px;padding:16px 18px;overflow-x:auto;margin:22px 0;
+    color:var(--ink-soft);
+  }
+  pre b{color:var(--accent);font-weight:500}
+  pre i{color:var(--muted);font-style:normal}
+
+  /* ---------- callouts ---------- */
+  .note{
+    border-left:2px solid var(--accent);
+    background:var(--accent-soft);
+    padding:16px 18px;margin:26px 0;border-radius:0 2px 2px 0;
+  }
+  .note.warn{border-left-color:var(--alarm);background:var(--alarm-soft)}
+  .note p{margin:0;font-size:14.5px;line-height:1.7}
+  .note p+p{margin-top:10px}
+  .note .lbl{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;
+    text-transform:uppercase;display:block;margin-bottom:6px;color:var(--accent);
+  }
+  .note.warn .lbl{color:var(--alarm)}
+
+  /* ---------- confidence chips ---------- */
+  .chip{
+    font-family:var(--mono);font-size:11px;letter-spacing:.04em;
+    padding:2px 8px;border-radius:10px;white-space:nowrap;
+    border:1px solid currentColor;
+  }
+  .c-high{color:var(--accent);background:var(--accent-soft)}
+  .c-med{color:var(--amber);background:var(--amber-soft)}
+  .c-low{color:var(--muted);background:var(--code-bg)}
+
+  /* ---------- quote ---------- */
+  blockquote{
+    margin:26px 0;padding:18px 20px;
+    background:var(--surface);border:1px solid var(--rule);
+    border-radius:2px;font-size:15px;line-height:1.7;color:var(--ink-soft);
+  }
+  blockquote p{margin:0}
+  blockquote p+p{margin-top:12px}
+  blockquote cite{
+    display:block;margin-top:12px;font-style:normal;
+    font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.04em;
+  }
+
+  footer{border-top:1px solid var(--rule-firm);padding-top:22px;margin-top:8px}
+  footer p{font-size:13px;color:var(--muted);margin:0}
+
+  @media (max-width:640px){
+    header.mast{padding-top:44px}
+    .stat{flex-basis:50%;border-bottom:1px solid var(--rule)}
+    ol.steps li{padding-left:40px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="mast">
+  <p class="eyebrow">WATI · Domain Knowledge Wiki</p>
+  <h1>위키에서 답변까지</h1>
+  <p class="standfirst">웹에서 클리핑한 글 한 편이 챗봇 답변의 근거가 되기까지 무엇을 거치는가. 수집 절차, 문서끼리의 연결, 그리고 그 구조가 실제 대화에서 하는 일.</p>
+  <dl class="stats">
+    <div class="stat"><dt>위키 문서</dt><dd>39<span>건</span></dd></div>
+    <div class="stat"><dt>생성물 / 사람 작성</dt><dd>35<span>/</span>4</dd></div>
+    <div class="stat"><dt>문서 간 링크</dt><dd>123<span>개</span></dd></div>
+    <div class="stat"><dt>검색 색인 청크</dt><dd>49<span>개</span></dd></div>
+  </dl>
+</header>
+
+<!-- ============================ 01 ============================ -->
+<section id="p1">
+  <p class="part-no">01</p>
+  <h2>클리핑에서 챗봇까지</h2>
+  <p class="sub">Web Clipper로 저장한 글이 답변에 쓰이기까지, 사람이 해야 하는 일과 명령어.</p>
+
+  <figure>
+    <div class="fig-scroll">
+    <svg viewBox="0 0 880 286" role="img" aria-label="웹 페이지를 클리핑하면 raw 폴더에 원문이 저장되지만 검색 색인에는 들어가지 않고, 사람이 정리본을 써야 색인을 거쳐 챗봇 답변에 도달한다">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+        <marker id="ar-stop" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+          <path d="M2,0 L2,10" stroke="currentColor" stroke-width="2" fill="none"/>
+        </marker>
+      </defs>
+
+      <!-- row 1 -->
+      <g fill="none" stroke="currentColor" stroke-width="1">
+        <rect x="16" y="36" width="132" height="46" rx="2"/>
+        <rect x="190" y="36" width="142" height="46" rx="2"/>
+        <rect x="374" y="36" width="142" height="46" rx="2"/>
+      </g>
+      <g font-family="IBM Plex Sans KR, sans-serif" font-size="13" fill="currentColor" text-anchor="middle">
+        <text x="82" y="64">웹 페이지</text>
+        <text x="261" y="64">Web Clipper</text>
+      </g>
+      <text x="445" y="58" font-family="IBM Plex Mono, monospace" font-size="12.5" fill="currentColor" text-anchor="middle">raw/</text>
+      <text x="445" y="74" font-family="IBM Plex Sans KR, sans-serif" font-size="11.5" fill="currentColor" opacity=".65" text-anchor="middle">원문 · 불변</text>
+
+      <g stroke="currentColor" stroke-width="1" fill="none" marker-end="url(#ar)">
+        <line x1="148" y1="59" x2="184" y2="59"/>
+        <line x1="332" y1="59" x2="368" y2="59"/>
+      </g>
+
+      <!-- blocked branch -->
+      <g stroke="currentColor" stroke-width="1" fill="none" opacity=".45" stroke-dasharray="4 4">
+        <line x1="516" y1="59" x2="636" y2="59" marker-end="url(#ar-stop)"/>
+      </g>
+      <text x="650" y="56" font-family="IBM Plex Sans KR, sans-serif" font-size="12" fill="currentColor" opacity=".6">검색 색인에</text>
+      <text x="650" y="71" font-family="IBM Plex Sans KR, sans-serif" font-size="12" fill="currentColor" opacity=".6">들어가지 않음</text>
+
+      <!-- down arrow -->
+      <line x1="445" y1="82" x2="445" y2="164" stroke="currentColor" stroke-width="1" fill="none" marker-end="url(#ar)"/>
+      <text x="457" y="118" font-family="IBM Plex Sans KR, sans-serif" font-size="12" fill="currentColor">사람이 읽고</text>
+      <text x="457" y="134" font-family="IBM Plex Sans KR, sans-serif" font-size="12" fill="currentColor">정리본을 쓴다</text>
+
+      <!-- row 2 -->
+      <g fill="none" stroke="currentColor" stroke-width="1">
+        <rect x="374" y="168" width="142" height="46" rx="2"/>
+        <rect x="724" y="168" width="140" height="46" rx="2"/>
+      </g>
+      <rect x="558" y="168" width="124" height="46" rx="2" fill="none" stroke="var(--accent)" stroke-width="1.6"/>
+
+      <text x="445" y="190" font-family="IBM Plex Mono, monospace" font-size="12.5" fill="currentColor" text-anchor="middle">concepts/</text>
+      <text x="445" y="206" font-family="IBM Plex Sans KR, sans-serif" font-size="11.5" fill="currentColor" opacity=".65" text-anchor="middle">정리본 · 해석</text>
+      <text x="620" y="190" font-family="IBM Plex Sans KR, sans-serif" font-size="13" fill="var(--accent)" text-anchor="middle">검색 색인</text>
+      <text x="620" y="206" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--accent)" text-anchor="middle" opacity=".8">49 chunks</text>
+      <text x="794" y="196" font-family="IBM Plex Sans KR, sans-serif" font-size="13" fill="currentColor" text-anchor="middle">챗봇 답변</text>
+
+      <g stroke="currentColor" stroke-width="1" fill="none" marker-end="url(#ar)">
+        <line x1="516" y1="191" x2="552" y2="191"/>
+        <line x1="682" y1="191" x2="718" y2="191"/>
+      </g>
+      <text x="534" y="180" font-family="IBM Plex Sans KR, sans-serif" font-size="11" fill="currentColor" opacity=".7" text-anchor="middle">lint</text>
+      <text x="700" y="180" font-family="IBM Plex Sans KR, sans-serif" font-size="11" fill="currentColor" opacity=".7" text-anchor="middle">검색</text>
+
+      <text x="445" y="252" font-family="IBM Plex Sans KR, sans-serif" font-size="12" fill="currentColor" opacity=".55" text-anchor="middle">원문은 위키에 남아 링크·검사 대상이 되지만, 답변 근거가 되는 것은 정리본뿐이다</text>
+    </svg>
+    </div>
+    <figcaption><b>도판 1 · 수집 경로</b>클리핑한 원문은 <code>raw/</code>에 보관될 뿐 검색되지 않는다. 사람이 읽고 정리본을 써야 색인을 거쳐 답변에 닿는다. 이 한 번의 손질이 "저장했다"와 "지식이 되었다"를 가른다.</figcaption>
+  </figure>
+
+  <h3>Web Clipper 템플릿</h3>
+  <p>확장 프로그램의 템플릿에 아래 속성을 넣어두면, 클리핑할 때마다 위키 규격에 맞는 머리말이 자동으로 붙는다. <strong>노트 위치는 반드시 <code>raw</code></strong>여야 한다 — 색인 제외는 폴더 이름으로 판정하므로, 다른 폴더에 저장하면 검증되지 않은 원문이 그대로 검색된다.</p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>속성</th><th>타입</th><th>값</th><th>이유</th></tr></thead>
+    <tbody>
+      <tr><td><code>title</code></td><td>텍스트</td><td><code>{{title}}</code></td><td>목차·인용에 쓰이는 이름</td></tr>
+      <tr><td><code>type</code></td><td>텍스트</td><td><code>reference</code></td><td>필수 — 비우면 lint 오류</td></tr>
+      <tr><td><code>created</code></td><td>날짜</td><td><code>{{date}}</code></td><td>수집일</td></tr>
+      <tr><td><code>updated</code></td><td>날짜</td><td><code>{{date}}</code></td><td>원문 발행일을 넣으면 태어나자마자 "오래된 문서"가 된다</td></tr>
+      <tr><td><code>owner</code></td><td>텍스트</td><td>본인 이름</td><td>우리 쪽 담당자. 원문 저자가 아니다</td></tr>
+      <tr><td><code>sources</code></td><td>멀티텍스트</td><td><code>{{url}}</code></td><td>출처 추적</td></tr>
+      <tr><td><code>source_status</code></td><td>텍스트</td><td><code>primary</code></td><td>1차 원문</td></tr>
+      <tr><td><code>confidence</code></td><td>텍스트</td><td><code>low</code></td><td>아직 아무도 검증하지 않았다</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>노트 이름은 <code>{{date|date:"YYYY-MM-DD"}}-{{title|safe_name}}</code>. 파일명 정제 필터는 <code>safe_name</code>이다 — <code>slugify</code>는 Web Clipper에 없다. <code>{{tags}}</code>라는 변수도 없으므로, 태그는 <code>clipping</code> 같은 상수를 넣고 주제 태그는 정리할 때 손으로 붙인다.</p>
+
+  <h3>클리핑 후 여섯 단계</h3>
+  <ol class="steps">
+    <li><span class="st">클리핑</span><span class="sd">브라우저에서 저장 → <code>raw/</code>에 원문이 들어온다. 여기까지는 아직 챗봇이 볼 수 없다.</span></li>
+    <li><span class="st">정리본 작성</span><span class="sd">Obsidian에서 <code>concepts/</code>·<code>runbooks/</code>·<code>cases/</code> 중 한 곳에 새 문서를 만든다. <code>sources:</code>에 원문 문서와 URL을 함께 적는다.</span></li>
+    <li><span class="st">연결</span><span class="sd">기존 문서와 <code>[[링크]]</code>를 2~5개 잇는다. 원문과 어긋나는 내용이 있으면 본문에 그대로 밝힌다.</span></li>
+    <li><span class="st">검사 — <code>wiki_lint</code></span><span class="sd">깨진 링크, 필수 필드 누락, 허용되지 않은 등급 값을 잡는다. 오류가 있으면 종료 코드 1을 낸다.</span></li>
+    <li><span class="st">목차 — <code>wiki_index</code></span><span class="sd"><code>index.md</code>를 다시 만든다. 타입별 목차에 신뢰도와 갱신일이 함께 실린다.</span></li>
+    <li><span class="st">재색인 — <code>build_rag_index</code></span><span class="sd"><strong>이 단계를 건너뛰면 문서는 보이는데 챗봇은 모른다.</strong> 파일 감시자가 없어 자동으로 일어나지 않는다.</span></li>
+  </ol>
+
+  <pre><i># 네 줄을 하나로 묶어두면 편하다. lint가 실패하면 색인이 중단된다.</i>
+alias wiki-sync='cd "…/WATI_agent" \
+  &amp;&amp; .venv/bin/python -m backend.scripts.<b>wiki_lint</b> \
+  &amp;&amp; .venv/bin/python -m backend.scripts.<b>wiki_index</b> \
+  &amp;&amp; .venv/bin/python -m backend.scripts.<b>build_rag_index</b>'</pre>
+
+  <div class="note">
+    <p><span class="lbl">서버 재시작은 필요 없다</span>재색인은 별도 프로세스에서 일어나므로, 예전에는 실행 중인 서버가 시작 시점에 읽은 색인을 계속 쓰고 있었다. 지금은 색인 파일의 수정 시각을 확인해 바뀌었으면 다시 읽는다.</p>
+  </div>
+</section>
+
+<!-- ============================ 02 ============================ -->
+<section id="p2">
+  <p class="part-no">02</p>
+  <h2>문서끼리 어떻게 연결되는가</h2>
+  <p class="sub">Obsidian에서 손으로 긋는 링크와, 시스템이 되돌려 계산하는 역링크.</p>
+
+  <p>연결의 문법은 하나다. 본문에 <code>[[system_errors/E-2003_Site_Contact_Check_Failure]]</code>처럼 쓰면 그 문서를 가리킨다. 표시 이름을 바꾸고 싶으면 <code>[[경로|보일 이름]]</code>. 각 문서 끝의 <code>## 관련 문서</code> 절이 이 링크들을 모아둔 자리다.</p>
+
+  <figure>
+    <div class="fig-scroll">
+    <svg viewBox="0 0 740 268" role="img" aria-label="원문에서 정리본으로 sources 관계가 이어지고, 정리본이 세 개의 온톨로지 문서로 위키링크를 내보내며, 시스템은 그 반대 방향의 역링크를 자동으로 계산한다">
+      <defs>
+        <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+        <marker id="ar2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/>
+        </marker>
+      </defs>
+
+      <g fill="none" stroke="currentColor" stroke-width="1">
+        <rect x="14" y="112" width="150" height="44" rx="2"/>
+        <rect x="240" y="112" width="164" height="44" rx="2"/>
+        <rect x="482" y="34" width="176" height="40" rx="2"/>
+        <rect x="482" y="112" width="176" height="40" rx="2"/>
+        <rect x="482" y="190" width="176" height="40" rx="2"/>
+      </g>
+
+      <g font-family="IBM Plex Mono, monospace" font-size="11.5" fill="currentColor" text-anchor="middle">
+        <text x="89" y="132">raw/</text>
+        <text x="322" y="132">concepts/</text>
+        <text x="570" y="59">IOFF_N1</text>
+        <text x="570" y="137">LEAK_CURRENT</text>
+        <text x="570" y="215">VTH_N1</text>
+      </g>
+      <g font-family="IBM Plex Sans KR, sans-serif" font-size="11" fill="currentColor" opacity=".62" text-anchor="middle">
+        <text x="89" y="148">클리핑 원문</text>
+        <text x="322" y="148">단채널 효과와 누설전류</text>
+      </g>
+
+      <g stroke="currentColor" stroke-width="1" fill="none" marker-end="url(#ar2)">
+        <line x1="164" y1="134" x2="234" y2="134"/>
+        <path d="M404,126 C 440,110 450,66 476,56"/>
+        <line x1="404" y1="134" x2="476" y2="133"/>
+        <path d="M404,142 C 440,158 450,200 476,208"/>
+      </g>
+      <text x="199" y="124" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="currentColor" opacity=".7" text-anchor="middle">sources:</text>
+      <text x="440" y="128" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="currentColor" opacity=".7" text-anchor="middle">[[링크]]</text>
+
+      <!-- backlink -->
+      <path d="M482,44 C 420,14 360,20 322,104" stroke="var(--accent)" stroke-width="1.3" fill="none"
+            stroke-dasharray="5 4" marker-end="url(#ar2a)"/>
+      <text x="392" y="18" font-family="IBM Plex Sans KR, sans-serif" font-size="11.5" fill="var(--accent)" text-anchor="middle">역링크 · 자동 계산</text>
+
+      <text x="370" y="256" font-family="IBM Plex Sans KR, sans-serif" font-size="12" fill="currentColor" opacity=".55" text-anchor="middle">사람은 나가는 링크만 쓴다. 들어오는 링크는 시스템이 뒤집어 만든다</text>
+    </svg>
+    </div>
+    <figcaption><b>도판 2 · 링크 그래프</b>정리본이 온톨로지 문서로 링크를 내보내면, 시스템이 그 반대 방향을 <em>역링크</em>로 계산한다. 덕분에 <code>LEAK_CURRENT</code> 문서를 검색해 찾은 사람도 "이 항목을 설명하는 정리본이 있다"는 사실에 닿을 수 있다.</figcaption>
+  </figure>
+
+  <h3>Obsidian에서 바꿔야 할 설정 두 개</h3>
+  <p><strong>설정 → 파일 및 링크</strong>에서 <code>새 링크 형식</code>을 <strong>저장소 내 절대 경로</strong>로, <code>[[위키링크]] 사용</code>을 켬으로 둔다.</p>
+  <p>기본값은 파일명만 쓴다. 이름이 겹치는 순간 문제가 된다 — <code>concepts/CONT_RES</code>를 만들면 기존 <code>test_item_ontology/CONT_RES</code>와 충돌해 <code>[[CONT_RES]]</code>가 어느 쪽인지 판정할 수 없고, 검사에서 깨진 링크로 잡힌다. 전체 경로로 쓰면 이 문제가 없다.</p>
+
+  <h3>연결이 실제로 하는 일</h3>
+  <p>링크는 보기 좋으라고 긋는 게 아니다. 챗봇이 문서를 하나 찾으면 <strong>그 문서의 이웃 한두 건을 함께 끌어온다.</strong> 나가는 링크를 먼저 보고, 없으면 역링크를 본다. 같은 검색어로 두 번 뒤지는 대신 문서를 쓴 사람이 그어둔 길을 따라가는 것이다.</p>
+  <p>현재 39개 문서 중 21개가 역링크를 갖고 있다. 어느 쪽으로도 연결되지 않은 문서는 검사에서 경고로 잡힌다 — 특히 <code>raw/</code>의 고립은 <strong>"클리핑만 하고 정리하지 않았다"</strong>는 뜻이라 실질적인 할 일 목록이 된다.</p>
+
+  <div class="note warn">
+    <p><span class="lbl">깨진 링크는 오류다</span>가리키는 문서가 없는 <code>[[링크]]</code>는 경고가 아니라 오류로 처리되어 색인을 중단시킨다. 답변이 각 문서의 등급을 그대로 사용자에게 인용하기 때문에, 연결이 깨진 위키는 곧 근거가 깨진 답변이 된다.</p>
+  </div>
+</section>
+
+<!-- ============================ 03 ============================ -->
+<section id="p3">
+  <p class="part-no">03</p>
+  <h2>구조가 대화에 닿는 지점</h2>
+  <p class="sub">폴더 이름과 머리말이 실제 답변의 어떤 부분을 결정하는가.</p>
+
+  <h3>폴더마다 주인이 다르다</h3>
+  <p>가장 먼저 알아야 할 규칙이다. <strong>남의 영역을 편집하면 다음 재생성 때 사라진다.</strong></p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>폴더</th><th>주인</th><th>손으로 편집</th></tr></thead>
+    <tbody>
+      <tr><td><code>bin_definitions/</code> <code>test_program_specs/</code> <code>test_item_ontology/</code> <code>equipment_manuals/</code> <code>system_errors/</code> <code>issue_reports/</code> <code>glossary.md</code></td><td>생성기</td><td>안 됨 — 생성기 코드를 고친다</td></tr>
+      <tr><td><code>golden/</code></td><td>런타임</td><td>안 됨 — 교정 답변 승인 시 자동 기록</td></tr>
+      <tr><td><code>index.md</code></td><td>스크립트</td><td>안 됨 — 자동 생성</td></tr>
+      <tr><td><code>raw/</code> <code>concepts/</code> <code>runbooks/</code> <code>cases/</code></td><td><strong>사람</strong></td><td>자유</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>생성물에는 머리말에 <code>generated: true</code>가 찍혀 있다. Obsidian 속성 패널에 바로 보이므로, 문서를 열자마자 손대도 소용없는 파일인지 알 수 있다. 새 사례는 <code>issue_reports/</code>가 아니라 <code>cases/</code>에 써야 한다.</p>
+
+  <h3>문서가 검색 가능한 조각이 되는 과정</h3>
+  <p>색인을 만들 때 문서는 조각으로 나뉜다. 표가 들어간 규격 문서는 통째로 두어 표가 잘리지 않게 하고, 서술형 문서는 <code>##</code> 절 단위로 나눈다. 이때 <strong>모든 조각에 문서 제목을 함께 넣는다</strong> — 한 절만 검색되어도 어느 문서에서 왔는지 알 수 있어야 하기 때문이다.</p>
+  <p>조각마다 그 문서의 머리말이 따라붙는다. 제목, 종류, 출처 상태, 신뢰도, 태그, 갱신일. 이 꼬리표가 뒤에서 답변의 어조를 정한다.</p>
+
+  <figure>
+    <div class="fig-scroll">
+    <svg viewBox="0 0 860 320" role="img" aria-label="질문이 키워드 채점과 벡터 채점을 각각 거쳐 가중 합산되고, 상위 조각이 신뢰도 꼬리표와 함께 모델 프롬프트로 전달되며, 벡터 쪽 원본 점수는 별도로 지식 공백 탐지에 쓰인다">
+      <defs>
+        <marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+
+      <g fill="none" stroke="currentColor" stroke-width="1">
+        <rect x="14" y="122" width="112" height="46" rx="2"/>
+        <rect x="176" y="52" width="158" height="46" rx="2"/>
+        <rect x="176" y="192" width="158" height="46" rx="2"/>
+        <rect x="386" y="122" width="104" height="46" rx="2"/>
+        <rect x="742" y="122" width="104" height="46" rx="2"/>
+      </g>
+      <rect x="542" y="114" width="150" height="62" rx="2" fill="none" stroke="var(--accent)" stroke-width="1.6"/>
+
+      <g font-family="IBM Plex Sans KR, sans-serif" font-size="13" fill="currentColor" text-anchor="middle">
+        <text x="70" y="150">질문</text>
+        <text x="255" y="72">키워드 채점</text>
+        <text x="255" y="212">벡터 채점</text>
+        <text x="438" y="143">가중 합산</text>
+        <text x="794" y="150">답변</text>
+      </g>
+      <g font-family="IBM Plex Mono, monospace" font-size="10.5" fill="currentColor" opacity=".62" text-anchor="middle">
+        <text x="255" y="88">BM25 · 0.6</text>
+        <text x="255" y="228">TF-IDF 코사인 · 0.4</text>
+      </g>
+      <text x="617" y="138" font-family="IBM Plex Sans KR, sans-serif" font-size="12.5" fill="var(--accent)" text-anchor="middle">상위 4개 조각</text>
+      <text x="617" y="156" font-family="IBM Plex Sans KR, sans-serif" font-size="11" fill="var(--accent)" text-anchor="middle" opacity=".85">+ 신뢰도 꼬리표</text>
+      <text x="617" y="170" font-family="IBM Plex Sans KR, sans-serif" font-size="11" fill="var(--accent)" text-anchor="middle" opacity=".85">+ 이웃 문서 1~2건</text>
+
+      <g stroke="currentColor" stroke-width="1" fill="none" marker-end="url(#ar3)">
+        <path d="M126,138 C 150,120 152,82 170,76"/>
+        <path d="M126,152 C 150,170 152,208 170,214"/>
+        <path d="M334,76 C 356,84 364,120 380,138"/>
+        <path d="M334,214 C 356,206 364,170 380,152"/>
+        <line x1="490" y1="145" x2="536" y2="145"/>
+        <line x1="692" y1="145" x2="736" y2="145"/>
+      </g>
+      <text x="714" y="134" font-family="IBM Plex Sans KR, sans-serif" font-size="11" fill="currentColor" opacity=".7" text-anchor="middle">프롬프트</text>
+
+      <!-- gap detection branch -->
+      <g stroke="currentColor" stroke-width="1" fill="none" opacity=".5" stroke-dasharray="5 4" marker-end="url(#ar3)">
+        <path d="M255,238 L255,282 L470,282"/>
+      </g>
+      <text x="486" y="286" font-family="IBM Plex Sans KR, sans-serif" font-size="12" fill="currentColor" opacity=".62">원본 점수 → 지식 공백 탐지</text>
+      <text x="264" y="262" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="currentColor" opacity=".55">정규화 전</text>
+    </svg>
+    </div>
+    <figcaption><b>도판 3 · 검색과 인용</b>키워드와 벡터가 각각 채점한 뒤 6:4로 합산해 순위를 정한다. 벡터 쪽 <em>원본</em> 점수는 합산에 쓰이기 전 값 그대로 따로 빠져나가 "이 질문에 답할 문서가 위키에 없다"는 신호로 쓰인다.</figcaption>
+  </figure>
+
+  <h3>왜 채점기가 둘인가</h3>
+  <p>둘이 서로 다른 실수를 하기 때문이다.</p>
+  <p><strong>키워드 채점</strong>은 <code>E-2003</code>, <code>CONT_RES</code>, <code>LOT-7Q88</code> 같은 정확한 식별자에 강하다. 한국어 조사가 영문 용어에 그대로 붙는 문제(<code>STDF가</code>, <code>Bin7이</code>)는 글자 종류가 바뀌는 지점에서 잘라 해결한다. <strong>벡터 채점</strong>은 표현이 달라도 뜻이 비슷하면 찾아낸다.</p>
+  <p>실제 차이가 있다. <code>"Bin7 edge fail probe card 마모"</code>라는 질문에 벡터만 쓰면 엉뚱한 측정 항목 문서를 1위로 올렸지만, 둘을 합치면 그 현상을 실제로 다룬 8D 사례 리포트를 찾는다.</p>
+
+  <h3>신뢰도가 답변의 어조를 바꾼다</h3>
+  <p>검색된 조각은 맨 텍스트로 모델에게 가지 않는다. 문서마다 출처 상태와 신뢰도가 붙고, <strong>"신뢰도 중간·낮음 문서는 한정해서 서술하라"</strong>는 규칙이 함께 전달된다.</p>
+
+  <div class="tw">
+  <table>
+    <thead><tr><th>등급</th><th>기준</th><th>현재</th></tr></thead>
+    <tbody>
+      <tr><td><span class="chip c-high">high</span></td><td>사내 공식 스펙, 효과 검증까지 끝난 사례</td><td>34건</td></tr>
+      <tr><td><span class="chip c-med">medium</span></td><td>원인은 규명됐으나 재발방지 검증 없음, 1회성 관찰</td><td>2건</td></tr>
+      <tr><td><span class="chip c-low">low</span></td><td>미검증 클리핑, 추정, 외부 의견</td><td>3건</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>실제 답변에서 모델은 근거를 이렇게 나눈다.</p>
+  <blockquote>
+    <p><strong>1. 메커니즘 근거 (공식 문서)</strong><br>Bin7은 "Param High Edge"로 정의되어 있습니다. <span class="chip c-high">official · high</span></p>
+    <p><strong>2. 후보 원인</strong><br>누설전류 유형별 측정 항목 매핑 정리에 따르면 — <em>정리·해석 문서, 신뢰도 중간, 사내 스펙으로 검증되지 않은 해석입니다.</em> <span class="chip c-med">compiled-research · medium</span></p>
+    <cite>실제 챗봇 답변 발췌</cite>
+  </blockquote>
+
+  <p>같은 대화 안에서 한쪽은 단정하고 한쪽은 유보한다. 이 차이는 모델의 재량이 아니라 <strong>문서에 적힌 등급</strong>에서 나온다.</p>
+
+  <div class="note">
+    <p><span class="lbl">지식 공백은 따로 잰다</span>순위용 합산 점수는 질문마다 1위를 1.0으로 맞춰 정규화한다. 그래서 순위 점수만 보면 "위키에 답이 없는 질문"과 "정확히 맞는 문서가 있는 질문"이 똑같아 보인다. 정규화 전의 원본 점수를 그대로 남겨둔 이유다 — 무관한 질문은 0.06 수준으로 떨어지고, 그 값이 "이 주제는 위키가 비어 있다"는 보고서로 이어진다.</p>
+  </div>
+</section>
+
+<!-- ============================ 04 ============================ -->
+<section id="p4">
+  <p class="part-no">04</p>
+  <h2>왜 이런 위키를 쓰는가</h2>
+  <p class="sub">이 방식을 처음 접하는 사람을 위한 설명.</p>
+
+  <h3>보통의 문서 검색과 무엇이 다른가</h3>
+  <p>챗봇에게 사내 문서를 물려주는 흔한 방법은 이렇다. 문서를 모아 잘게 자르고, 질문이 오면 비슷한 조각을 찾아 모델에게 넘긴다. 이 방식에서 <strong>모든 조각은 평등하다.</strong> 공식 규격서에서 온 문장과 누가 블로그에 쓴 추측이 똑같은 무게로 도착한다.</p>
+  <p>현장에서 이건 문제가 된다. "프로브 카드 마모가 원인"이라는 같은 문장이라도, <em>교체 후 수율이 회복되는 것까지 확인한 종결 보고서</em>에서 나온 것과 <em>어느 블로그의 의견</em>에서 나온 것은 전혀 다른 주장이다. 그런데 조각만 넘기면 그 차이가 사라진다.</p>
+
+  <div class="note warn">
+    <p><span class="lbl">실측한 사례</span>제외 장치를 넣기 전, 클리핑한 개인 블로그 글을 그대로 두고 "프로브 카드 교체 주기"를 물었더니 <strong>그 글이 검증된 8D 리포트를 제치고 1위</strong>로 올라왔다. 라벨이 있어 답변이 단정하지는 않았지만, 1순위 근거가 된다는 것 자체가 문제였다.</p>
+  </div>
+
+  <h3>그래서 문서마다 두 개의 꼬리표를 붙인다</h3>
+  <p><strong>출처 상태</strong>는 이 내용이 어디서 왔는지를 적는다. 사내 공식 문서인가, 손대지 않은 1차 원문인가, 여러 자료를 읽고 정리한 해석인가, 현장에서 효과가 확인된 것인가.</p>
+  <p><strong>신뢰도</strong>는 답변이 여기에 얼마나 기대도 되는지를 적는다. 이 둘이 있어야 한 답변 안에서 "규격서에 따르면"과 "그렇게 관찰된 사례가 있습니다"를 나눠 말할 수 있다.</p>
+
+  <h3>원문과 정리본을 가른다</h3>
+  <p>클리핑한 원문은 그대로 보관하되 검색되지 않는다. 사람이 읽고 정리본을 써야 지식이 된다. 번거로워 보이지만 이 한 단계가 하는 일이 있다.</p>
+  <p>정리본을 쓰는 동안 <strong>사람이 판단을 내린다.</strong> 이 글에서 쓸 만한 것은 무엇인가, 우리 상황에 어떻게 대응되는가, 어디까지가 검증된 사실이고 어디부터가 해석인가, 기존 문서 중 무엇과 이어지는가. 이 판단이 없으면 위키는 그냥 저장해둔 웹페이지 더미다.</p>
+  <p>실제로 클리핑한 반도체 물리 칼럼 하나에서 나온 정리본은, 기존 측정 항목 문서들이 <em>"단채널 효과 시 증가"</em>라고만 적고 넘어간 자리에 그 현상이 어느 측정값에 어떻게 나타나는지를 채웠다. 원문에는 없던 대응표다. 그건 사람이 두 문서를 함께 읽어야 나온다.</p>
+
+  <h3>검사가 이 규칙을 지킨다</h3>
+  <p>규칙은 지켜지지 않으면 없는 것과 같다. 그래서 <code>wiki_lint</code>가 매번 확인한다. 깨진 링크, 필수 항목 누락, 허용되지 않은 등급 값은 오류다. 라벨이 없는 문서를 답변이 인용하면 <strong>아무도 부여한 적 없는 신뢰도로 인용되는</strong> 셈이기 때문이다.</p>
+
+  <h3>이 방식이 해주지 않는 것</h3>
+  <p>위키는 사람이 쓴 것보다 나아지지 않는다. 모든 문서를 <code>high</code>로 매기면 신뢰도 항목은 아무 의미가 없어진다. 실제로 지금 배포 문서의 34/39가 <code>high</code>인데, 이는 초기 문서가 대부분 공식 규격이라서다. 등급이 진짜 변별력을 갖는지는 문서가 더 쌓여야 알 수 있다.</p>
+  <p>그리고 위키에 적힌 것이 곧 참인 것은 아니다. 이 구조가 보장하는 것은 정확성이 아니라 <strong>불확실성이 눈에 보이는 상태로 전달된다는 것</strong>뿐이다. 검증은 여전히 사람의 몫이다.</p>
+</section>
+
+<footer>
+  <p>WATI · Wafer Test AI Orchestrator — 문서 39건, 링크 123개, 색인 청크 49개 기준.</p>
+</footer>
+
+</div>
+</body>
+</html>

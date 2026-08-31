@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"cd \\\"/Users/hong/Desktop/CODE/067. WATI/02. 결과물/2. 결과물 원본/WATI_agent\\\" && base=http://127.0.0.1:8000 && echo \\\"=== 1) 형식 위반 초안 (일부러 깨진 링크) ===\\\" && D=$(curl -s -X POST \\\"$base/knowledge/dr...",
+  "error": "Exit code 1\n=== 1) 형식 위반 초안 (일부러 깨진 링크) ===\nTraceback (most recent call last):\n  File \"<string>\", line 2, in <module>\n    import sys,json; d=json.load(sys.stdin); v=d['validation']\n                       ~~~~~~~~~^^^^^^^^^^^\n  File \"/opt/homebrew/Cellar/python@3.14/3.14.5/Frameworks/Python.framework/Versions/3.14/lib/python3.14/json/__init__.py\", line 298, in load\n    return loads(fp.read(),\n        cls=cls, object_hook=object_hook,\n        parse_float=parse_float, parse_int=parse_int,\n        p...",
+  "timestamp": "2026-08-30T11:53:16.499Z",
+  "retry_count": 1
+}
