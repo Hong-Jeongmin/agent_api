@@ -8,6 +8,7 @@ import type { Artifact, HitlPayload, Run, TurnResult } from "../api/types";
 import { TOOL_BY_KEY, type ToolKey } from "../lib/tools";
 import ThreadSidebar from "../components/chat/ThreadSidebar";
 import MessageBubble from "../components/chat/MessageBubble";
+import TurnProgress from "../components/chat/TurnProgress";
 import ToolRunCard from "../components/chat/ToolRunCard";
 import HitlInlineCard from "../components/chat/HitlInlineCard";
 import ChatInput from "../components/chat/ChatInput";
@@ -160,19 +161,17 @@ export default function ChatPage() {
               {turn && (
                 <>
                   <MessageBubble role="user" content={turn.userText} />
-                  {turn.status === "streaming" && turn.runs.length === 0 && (
-                    <div className="flex max-w-2xl items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm text-slate-500 shadow-sm ring-1 ring-slate-200">
-                      <Spinner />
-                      요청을 분석하고 있습니다...
-                    </div>
-                  )}
+                  {/* 오래 걸리는 턴(라이브 50~75초)에서 지금 어느 단계인지 보이게 한다 */}
+                  <div className="max-w-2xl">
+                    <TurnProgress runs={turn.runs} status={turn.status} />
+                  </div>
                   {turn.runs.map((run) => (
                     <ToolRunCard key={run.id} run={run} />
                   ))}
-                  {turn.status === "streaming" && turn.runs.length > 0 && (
+                  {turn.status === "streaming" && (
                     <div className="flex max-w-2xl items-center gap-2 px-1 text-xs text-slate-400">
                       <Spinner className="h-3 w-3" />
-                      계속 진행 중...
+                      {turn.runs.length === 0 ? "요청을 분석하고 있습니다..." : "계속 진행 중..."}
                     </div>
                   )}
                   {turn.status === "awaiting_approval" && turn.payload && (

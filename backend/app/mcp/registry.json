@@ -1,0 +1,14 @@
+{
+  "servers": [
+    {
+      "server_id": "wati_demo",
+      "version": "0.1.0",
+      "execution_target": "local",
+      "transport": "stdio",
+      "namespace": "wati_demo",
+      "approval_status": "approved",
+      "enabled": true,
+      "entrypoint_key": "wati_demo"
+    }
+  ]
+}

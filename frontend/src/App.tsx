@@ -9,6 +9,7 @@ import RuntimePage from "./pages/RuntimePage";
 import DashboardPage from "./pages/DashboardPage";
 import FeedbackPage from "./pages/FeedbackPage";
 import KnowledgePage from "./pages/KnowledgePage";
+import McpPackagesPage from "./pages/McpPackagesPage";
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/tools" element={<ToolSelectPage />} />
           <Route path="/workspace" element={<WorkspacePage />} />
           <Route path="/agents" element={<AgentPage />} />
+          <Route path="/mcp-packages" element={<McpPackagesPage />} />
           <Route path="/hitl" element={<HitlPage />} />
           <Route path="/runtime" element={<RuntimePage />} />
           <Route path="/dashboard" element={<DashboardPage />} />

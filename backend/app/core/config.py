@@ -33,6 +33,30 @@ class Settings(BaseSettings):
 
     local_runtime_id: str = "LOCAL-RUNTIME-01"
 
+    # --- Runtime Agent job-lease channel (docs/mcp/LOCAL_AGENT_DESIGN.md) ---
+    # How long a lease holds a job before an un-ack'd job reverts to pending
+    # (visibility-timeout style reclaim — covers a crashed/disconnected Agent).
+    runtime_lease_ttl_seconds: float = 20.0
+    # Max time an acked (running) job may go without a result before the
+    # Hub-side waiter gives up and marks it `timeout` rather than blocking forever.
+    runtime_job_timeout_seconds: float = 60.0
+    # Long-poll bounds for GET /runtime/agents/jobs/lease.
+    runtime_poll_wait_default_seconds: float = 5.0
+    runtime_poll_wait_max_seconds: float = 25.0
+    # Server-side sleep granularity inside a long-poll/wait loop.
+    runtime_poll_interval_seconds: float = 0.1
+    # An agent with no heartbeat within this window is considered offline.
+    runtime_agent_heartbeat_stale_seconds: float = 90.0
+
+    # --- MCP package submission (docs/mcp/PACKAGE_SUBMISSION.md) ---
+    mcp_packages_dir: Path = REPO_ROOT / "backend" / "mcp_packages"
+    mcp_validation_timeout_seconds: float = 8.0  # spawn + tools/list + optional smoke call, during submit/revalidate
+    mcp_max_source_chars: int = 200_000           # reject pathologically large single-file submissions
+    # Base URL a spawned package uses to call the Hub's read-only /data API
+    # (passed as WATI_HUB_URL env — docs/mcp/TOOL_CONTRACT.md). Change when the
+    # API binds elsewhere or packages run on a Local Runtime Agent.
+    hub_public_url: str = "http://127.0.0.1:8000"
+
     # --- operations: alert thresholds (GET /metrics/alerts, scripts/check_alerts.py) ---
     alert_fallback_rate_pct: float = 10.0        # % of LLM-path turns that fell back to rules
     alert_error_rate_pct: float = 5.0            # % of turns with an error Run

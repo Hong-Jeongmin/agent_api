@@ -20,9 +20,47 @@ from backend.app.skills import basic_stats, parametric_analysis, site_correlatio
 from backend.app.skills.executor import execute_skill
 from backend.app.tools.base import ToolContext
 from backend.app.tools.executor import execute_tool
+from backend.app.tools.stdf_tools import load_lot_die_data
+from backend.app.tools.yield_db_tools import read_lot_tables
 from simulation.generator.catalog import TEST_ITEMS
 
 router = APIRouter(prefix="/data", tags=["data"])
+
+
+# --- read-only Lot data for submitted MCP packages (docs/mcp/TOOL_CONTRACT.md) ---
+# The scaffold's wati_die/wati_wafers/wati_bins helpers call these. Raw reads
+# are not recorded as Runs/Artifacts — same principle as stdf.parse's comment:
+# input data is not a deliverable. Scope/auth tokens come with the user model.
+
+
+def _records(df: pd.DataFrame) -> list[dict]:
+    import json
+    return json.loads(df.to_json(orient="records"))  # NaN -> null
+
+
+@router.get("/lots/{lot_id}/die")
+def lot_die_data(lot_id: str, wafer_id: str | None = None) -> list[dict]:
+    df = load_lot_die_data(lot_id)  # FileNotFoundError -> 404 via the global handler
+    if wafer_id:
+        # stored ids are lot-prefixed ("ABC123_W01"); accept the short form too
+        df = df[df["wafer_id"].isin([wafer_id, f"{lot_id}_{wafer_id}"])]
+    return _records(df)
+
+
+@router.get("/lots/{lot_id}/wafers")
+def lot_wafers(lot_id: str) -> list[dict]:
+    tables = read_lot_tables(lot_id)
+    if tables["lot"].empty:
+        raise HTTPException(404, f"Unknown lot: {lot_id}")
+    return _records(tables["wafers"])
+
+
+@router.get("/lots/{lot_id}/bins")
+def lot_bins(lot_id: str) -> list[dict]:
+    tables = read_lot_tables(lot_id)
+    if tables["lot"].empty:
+        raise HTTPException(404, f"Unknown lot: {lot_id}")
+    return _records(tables["bins"])
 
 
 @router.post("/analyze")

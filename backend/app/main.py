@@ -18,6 +18,7 @@ from backend.app.api import (
     routes_knowledge,
     routes_knowledge_ops,
     routes_metrics,
+    routes_mcp,
     routes_ontology,
     routes_runs,
     routes_runtime,
@@ -57,6 +58,7 @@ app.include_router(routes_feedback.router)
 app.include_router(routes_data.router)
 app.include_router(routes_tools.router)
 app.include_router(routes_metrics.router)
+app.include_router(routes_mcp.router)
 app.include_router(routes_evaluation.router)
 app.include_router(routes_knowledge.router)
 app.include_router(routes_knowledge_ops.router)

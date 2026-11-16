@@ -23,4 +23,4 @@ pytest
 httpx
 python-dotenv
 psutil
-
+mcp==2.3.0

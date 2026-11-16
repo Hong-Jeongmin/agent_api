@@ -162,6 +162,9 @@ cp .env.example .env
 백엔드는 **API 전용**이라 루트 경로에 화면이 없습니다. `GET /`가 404를 내는 것은 정상이며, 상태 확인은
 `GET /health`, 대화형 API 문서는 http://127.0.0.1:8000/docs 입니다.
 
+MCP 통합 MVP의 실제 범위, 현재 Agent 연결 제약, 예제 서버 등록/실행 방법은
+[DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md)와 [docs/mcp/](docs/mcp/)를 참고하세요.
+
 ### 2) 프론트엔드 — http://localhost:5173
 
 백엔드를 켜 둔 채로, **새 터미널**에서 (Node 20+ 필요):

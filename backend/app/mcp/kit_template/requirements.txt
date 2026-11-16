@@ -1,0 +1,6 @@
+# Same pins as the Hub (WATI_agent/requirements.txt) — the Hub spawns server.py with its own interpreter.
+mcp==2.3.0
+pandas
+pyarrow
+numpy
+pytest

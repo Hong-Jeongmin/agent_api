@@ -449,6 +449,119 @@ export interface KnowledgeGraph {
 }
 
 
+// ---------------- MCP Package 제출 (docs/mcp/PACKAGE_SUBMISSION.md) ----------------
+
+export type McpPackageStatus =
+  | "submitted" | "validated" | "approved" | "enabled" | "rejected"
+  | "invalid_manifest" | "namespace_conflict" | "discovery_failed" | "invalid_schema"
+  | "contract_violation" | "smoke_failed" | "hash_mismatch";
+
+// Tool Contract (docs/mcp/TOOL_CONTRACT.md) — the form renders from GET /mcp/packages/contract.
+export interface McpContractParam {
+  name: string;
+  type: string;
+  description: string;
+  example: unknown;
+  enum?: unknown[];
+}
+
+export interface McpContract {
+  version: string;
+  params: McpContractParam[];
+  scalar_types: string[];
+  categories: { key: string; label: string }[];
+  output: { required: string[]; optional: string[]; max_table_rows: number; confidence: string[] };
+  helpers: { name: string; signature: string; endpoint: string }[];
+  test_items: string[];
+  bins: { bin_no: number; bin_name: string }[];
+}
+
+export interface McpToolParamDecl {
+  name: string;
+  type: string;
+  required: boolean;
+  description?: string;
+}
+
+export interface McpToolDecl {
+  name: string;
+  description: string;
+  params: McpToolParamDecl[];
+  category?: string;
+  finding_key?: string;
+}
+
+export interface McpScaffoldInput {
+  server_id: string;
+  version: string;
+  description: string;
+  domain_category: string;
+  tools: McpToolDecl[];
+}
+
+/** POST /mcp/packages/kit — downloads a .zip dev kit (docs/mcp/TOOL_KIT.md).
+ * Same declarations as McpScaffoldInput; tools may be empty (blank kit gets
+ * an example tool), plus owner/namespace/smoke to pre-fill manifest.json. */
+export interface McpKitInput {
+  server_id: string;
+  version: string;
+  owner?: string;
+  namespace?: string | null;
+  description?: string;
+  domain_category?: string;
+  tools?: McpToolDecl[];
+  smoke?: McpSmokeTest | null;
+}
+
+export interface McpDiscoveredTool {
+  name: string;
+  llm_name: string;
+  description: string;
+  input_schema: Record<string, unknown>;
+}
+
+export interface McpPackage {
+  id: string;
+  server_id: string;
+  version: string;
+  namespace: string;
+  owner: string;
+  permission_class: string;
+  description: string;
+  status: McpPackageStatus;
+  sha256: string;
+  reject_reason: string;
+  approved_by: string;
+  submitted_at: string;
+  validated_at: string | null;
+  approved_at: string | null;
+  enabled_at: string | null;
+  discovered_tools: McpDiscoveredTool[];
+  domain_category: string;
+  declared_tools: McpToolDecl[];
+  /** list 응답에는 없고, 상세 조회·제출 응답에만 포함된다. */
+  validation_log?: string;
+}
+
+export interface McpSmokeTest {
+  tool: string;
+  arguments?: Record<string, unknown>;
+  expect_contains?: string;
+}
+
+export interface McpPackageSubmitInput {
+  server_id: string;
+  version: string;
+  owner?: string;
+  namespace?: string | null;
+  permission_class?: string;
+  description?: string;
+  source_code: string;
+  smoke?: McpSmokeTest | null;
+  domain_category?: string;
+  tools?: McpToolDecl[];
+}
+
 export interface WikiDocument {
   path: string;
   slug: string;

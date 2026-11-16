@@ -163,3 +163,26 @@ def test_smart_report_uses_agentic_conclusion(session, thread, scripted):
     assert result["status"] == "completed"
     assert "probe card 마모" in result["answer"]
     assert any(a["name"] == "ABC123_report.html" for a in result["artifacts"])
+
+
+def test_mcp_tool_is_discovered_called_and_recorded_in_existing_agent_loop(session, thread, scripted):
+    mcp_tool = "mcp_wati_demo_calculate_yield_delta"
+    llm = scripted([
+        _resp(_tool(mcp_tool, {"actual_yield_pct": 94.0, "target_yield_pct": 95.0}, "tu_mcp")),
+        _resp(FINISH),
+    ])
+
+    result = service.start_turn(session, thread.id, "LOT ABC123 수율 분석해줘")
+
+    assert result["status"] == "completed"
+    exposed = {tool["name"] for tool in llm.calls[0]["tools"]}
+    assert mcp_tool in exposed
+    tool_result = llm.calls[1]["messages"][-1]["content"][0]
+    assert tool_result["tool_use_id"] == "tu_mcp"
+    assert tool_result["is_error"] is False
+    assert '"status": "below_target"' in tool_result["content"]
+
+    run = session.query(Run).filter(Run.turn_id == result["turn_id"], Run.name == mcp_tool).one()
+    assert run.location == "LOCAL" and run.status == "success"
+    assert "94.0" not in run.input_json and "95.0" not in run.input_json
+    assert run.output_summary == "MCP tool completed"

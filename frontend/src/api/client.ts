@@ -58,6 +58,26 @@ export function apiPostForm<T>(path: string, formData: FormData): Promise<T> {
   return fetch(API_BASE + path, { method: "POST", body: formData }).then((res) => handle<T>(res));
 }
 
+/** POST a JSON body, get a binary response back (the MCP kit .zip download). */
+export async function apiPostBlob(path: string, body?: unknown): Promise<{ blob: Blob; filename: string | null }> {
+  const res = await fetch(API_BASE + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      detail = (await res.json()).detail ?? detail;
+    } catch {
+      // no JSON body
+    }
+    throw new ApiError(res.status, detail);
+  }
+  const match = res.headers.get("content-disposition")?.match(/filename="?([^"]+)"?/);
+  return { blob: await res.blob(), filename: match?.[1] ?? null };
+}
+
 export function fileUrl(path: string): string {
   return API_BASE + path;
 }

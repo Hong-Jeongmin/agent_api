@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiDelete, apiGet, apiPost, apiPostForm, apiPut } from "./client";
+import { apiDelete, apiGet, apiPost, apiPostBlob, apiPostForm, apiPut } from "./client";
 import type {
   AgentDetail,
   AgentSummary,
@@ -22,6 +22,11 @@ import type {
   KnowledgeDraft,
   KnowledgeGraph,
   KnowledgeOptions,
+  McpContract,
+  McpKitInput,
+  McpPackage,
+  McpPackageSubmitInput,
+  McpScaffoldInput,
   WikiDocument,
   WeeklyMetrics,
   OntologyTestItemDetail,
@@ -324,4 +329,116 @@ export function useWikiDocument(path: string | null) {
 
 export function useDeleteDraft() {
   return useDraftMutation((id: string) => apiDelete<{ id: string; deleted: boolean }>(`/knowledge/drafts/${id}`));
+}
+
+
+// ---------------- MCP Package 제출/검증 (docs/mcp/PACKAGE_SUBMISSION.md) ----------------
+
+function invalidateMcpPackages(qc: ReturnType<typeof useQueryClient>, packageId?: string) {
+  qc.invalidateQueries({ queryKey: ["mcp-packages"] });
+  if (packageId) qc.invalidateQueries({ queryKey: ["mcp-package", packageId] });
+}
+
+export function useMcpPackages(serverId?: string) {
+  return useQuery({
+    queryKey: ["mcp-packages", serverId ?? "all"],
+    queryFn: () => apiGet<McpPackage[]>("/mcp/packages", { server_id: serverId }),
+    refetchInterval: 10000,
+  });
+}
+
+export function useMcpPackage(packageId: string | null) {
+  return useQuery({
+    queryKey: ["mcp-package", packageId],
+    queryFn: () => apiGet<McpPackage>(`/mcp/packages/${packageId}`),
+    enabled: !!packageId,
+  });
+}
+
+/** Tool Contract 어휘(표준 파라미터·카테고리·출력 형식). 서버가 단일 원천이라 프론트에 복제하지 않는다. */
+export function useMcpContract() {
+  return useQuery({
+    queryKey: ["mcp-contract"],
+    queryFn: () => apiGet<McpContract>("/mcp/packages/contract"),
+    staleTime: Infinity,
+  });
+}
+
+/** 폼 선언 → 규약을 따르는 server.py 스캐폴드. 잘못된 선언은 400(ValueError)으로 돌아온다. */
+export function useScaffoldMcpPackage() {
+  return useMutation({
+    mutationFn: (body: McpScaffoldInput) => apiPost<{ source_code: string }>("/mcp/packages/scaffold", body),
+  });
+}
+
+/** 제출은 동기 검증이라, 응답 자체가 이미 검증 결과(status + validation_log)다 — 별도 폴링 없음. */
+export function useSubmitMcpPackage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: McpPackageSubmitInput) => apiPost<McpPackage>("/mcp/packages/submit", body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["mcp-packages"] }),
+  });
+}
+
+export function useRevalidateMcpPackage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (packageId: string) => apiPost<McpPackage>(`/mcp/packages/${packageId}/revalidate`),
+    onSuccess: (_data, packageId) => invalidateMcpPackages(qc, packageId),
+  });
+}
+
+export function useApproveMcpPackage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ packageId, approvedBy }: { packageId: string; approvedBy: string }) =>
+      apiPost<McpPackage>(`/mcp/packages/${packageId}/approve`, { approved_by: approvedBy }),
+    onSuccess: (_data, { packageId }) => invalidateMcpPackages(qc, packageId),
+  });
+}
+
+export function useRejectMcpPackage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ packageId, reason }: { packageId: string; reason: string }) =>
+      apiPost<McpPackage>(`/mcp/packages/${packageId}/reject`, { reason }),
+    onSuccess: (_data, { packageId }) => invalidateMcpPackages(qc, packageId),
+  });
+}
+
+export function useEnableMcpPackage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (packageId: string) => apiPost<McpPackage>(`/mcp/packages/${packageId}/enable`),
+    onSuccess: (_data, packageId) => invalidateMcpPackages(qc, packageId),
+  });
+}
+
+/** 선언으로 .zip 개발 키트를 받는다(docs/mcp/TOOL_KIT.md) — CLAUDE.md/AGENTS.md, 검증기, mock Hub,
+ * fixtures, 테스트가 들어있는 로컬 개발 봉투. 브라우저에 파일로 내려준다(다운로드 트리거는 호출부 책임). */
+export function useDownloadMcpKit() {
+  return useMutation({
+    mutationFn: (body: McpKitInput) => apiPostBlob("/mcp/packages/kit", body),
+  });
+}
+
+/** 키트 zip을 그대로 업로드해 제출 — 결과 모양은 useSubmitMcpPackage와 동일. */
+export function useSubmitMcpKit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      return apiPostForm<McpPackage>("/mcp/packages/submit-kit", fd);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["mcp-packages"] }),
+  });
+}
+
+export function useDisableMcpPackage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (packageId: string) => apiPost<McpPackage>(`/mcp/packages/${packageId}/disable`),
+    onSuccess: (_data, packageId) => invalidateMcpPackages(qc, packageId),
+  });
 }

@@ -5,6 +5,7 @@ import LocationBadge from "../common/LocationBadge";
 import StatusBadge from "../common/StatusBadge";
 import { formatDuration } from "../../lib/format";
 import Spinner from "../common/Spinner";
+import TurnProgress from "./TurnProgress";
 
 const KIND_ICON: Record<Run["kind"], string> = { llm: "🧠", tool: "🔧", skill: "✨" };
 
@@ -66,6 +67,19 @@ export default function RunTimeline({ threadId }: { threadId: string }) {
               <span>Turn #{turnId}</span>
               <span>{turnRuns.length} steps</span>
             </button>
+            {open && (
+              <div className="border-t border-slate-100 px-3 pt-2">
+                {/* 기록된 Run에서 단계를 유도하므로 지난 턴에도 그대로 적용된다 */}
+                <TurnProgress
+                  runs={turnRuns}
+                  status={turnRuns.some((r) => r.status === "running") ? "streaming"
+                    : turnRuns.some((r) => r.status === "error") ? "error"
+                    : turnRuns.some((r) => r.status === "awaiting_approval") ? "awaiting_approval"
+                    : "completed"}
+                  compact
+                />
+              </div>
+            )}
             {open && (
               <ol className="space-y-1 border-t border-slate-100 px-3 py-2">
                 {turnRuns.map((run) => (

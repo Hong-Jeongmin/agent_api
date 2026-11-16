@@ -124,6 +124,110 @@ class HitlApproval(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class RuntimeAgent(Base):
+    """A workstation process enrolled with the Hub to execute LOCAL-permission
+    Tool/MCP calls near the engineer's data (design doc 7.6 Local Runtime,
+    split-process version — see docs/mcp/LOCAL_AGENT_DESIGN.md).
+
+    Not to be confused with `backend/app/agents/registry.py`'s `AgentDef`
+    (Core Agent / Test Data Analysis Agent / Smart Report Agent) — that is
+    an execution-boundary concept (design doc 5.2/7.4); this is a physical
+    workstation process. Same English word, unrelated things.
+
+    status: enrolled (just registered, never leased a job) -> online (recent
+    heartbeat) -> offline (heartbeat went stale) -> online again on resume.
+    `disabled` is an admin kill switch independent of heartbeat state — it
+    is checked on every lease attempt and blocks new leases immediately,
+    without touching jobs already leased/acked."""
+
+    __tablename__ = "runtime_agents"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    owner: Mapped[str] = mapped_column(String, default="")  # free text until an auth/org model exists
+    hostname: Mapped[str] = mapped_column(String, default="")
+    status: Mapped[str] = mapped_column(String, default="enrolled")  # enrolled|online|offline|disabled
+    enrolled_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class RuntimeJob(Base):
+    """One dispatched Tool/MCP call routed to a specific RuntimeAgent via the
+    long-polling job-lease channel (docs/mcp/LOCAL_AGENT_DESIGN.md). Not yet
+    created by the agentic analysis loop — today's LOCAL dispatch still runs
+    in-process via backend/app/mcp/stdio.py. This table and its API are
+    exercised directly by backend/tests/test_runtime_agents.py and manual
+    calls while the real Windows Agent and the loop integration are absent.
+
+    status: pending -> leased -> acked -> completed | failed
+                 ^        |                   |
+                 +--------+ (lease expiry, no ack -> back to pending)
+                          acked --(no result within job timeout)--> timeout
+    """
+
+    __tablename__ = "runtime_jobs"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    agent_id: Mapped[str] = mapped_column(String, ForeignKey("runtime_agents.id"), index=True)
+    server_id: Mapped[str] = mapped_column(String, default="")  # MCP server identity, e.g. "wati_demo"
+    tool_name: Mapped[str] = mapped_column(String)  # original (non-namespaced) tool name
+    arguments_json: Mapped[str] = mapped_column(Text, default="{}")
+    thread_id: Mapped[str] = mapped_column(String, default="")  # optional correlation to a chat turn
+    run_id: Mapped[str] = mapped_column(String, default="")
+    # pending|leased|acked|completed|failed|timeout|agent_offline
+    status: Mapped[str] = mapped_column(String, default="pending")
+    result_json: Mapped[str] = mapped_column(Text, default="null")
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    leased_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    acked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class McpPackage(Base):
+    """A versioned, independently submitted MCP server package
+    (docs/mcp/PACKAGE_SUBMISSION.md) — the developer-facing counterpart to
+    the reviewed static entry in backend/app/mcp/registry.json. One row per
+    submitted version; a version is immutable once submitted (resubmitting
+    the same server_id+version is rejected at the manifest-check step —
+    bump the version instead).
+
+    status: submitted -> validated -> approved -> enabled ; or rejected
+            (from submitted/validated) / disabled (from enabled, back to approved) ;
+            validation failures: invalid_manifest | namespace_conflict |
+            discovery_failed | invalid_schema | contract_violation |
+            smoke_failed | hash_mismatch
+            (discovery_failed/invalid_schema match MCP_ARCHITECTURE.md's
+            observable failure states; contract_violation is the Tool Contract
+            check — docs/mcp/TOOL_CONTRACT.md).
+
+    manifest_json also carries the submission form's `domain_category` and
+    declared `tools` (name/params/finding_key) for the admin review panel."""
+
+    __tablename__ = "mcp_packages"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid)
+    server_id: Mapped[str] = mapped_column(String, index=True)
+    version: Mapped[str] = mapped_column(String)
+    namespace: Mapped[str] = mapped_column(String)
+    owner: Mapped[str] = mapped_column(String, default="")  # free text until an auth/org model exists
+    permission_class: Mapped[str] = mapped_column(String, default="read_only")
+    description: Mapped[str] = mapped_column(Text, default="")
+    storage_dir: Mapped[str] = mapped_column(String, default="")  # one dir per server_id/version
+    entrypoint_rel_path: Mapped[str] = mapped_column(String, default="server.py")
+    sha256: Mapped[str] = mapped_column(String, default="")  # pinned at validation, re-checked on every spawn
+    manifest_json: Mapped[str] = mapped_column(Text, default="{}")
+    discovered_tools_json: Mapped[str] = mapped_column(Text, default="[]")  # cached tools/list from validation
+    status: Mapped[str] = mapped_column(String, default="submitted")
+    validation_log: Mapped[str] = mapped_column(Text, default="")
+    reject_reason: Mapped[str] = mapped_column(Text, default="")
+    approved_by: Mapped[str] = mapped_column(String, default="")
+    submitted_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    validated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    enabled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class MessageFeedback(Base):
     """사용자 활용도/만족도 로그 — assistant 답변 하나에 대한 평가."""
 

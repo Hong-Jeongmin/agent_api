@@ -50,3 +50,27 @@ def test_analyze_data_appends_to_existing_thread(client):
 def test_analyze_data_rejects_empty_rows(client):
     response = client.post("/data/analyze", json={"rows": []})
     assert response.status_code == 400
+
+
+# --- read-only Lot data for Tool-Contract packages (docs/mcp/TOOL_CONTRACT.md) ---
+
+
+def test_lot_die_data_filters_by_wafer_and_has_contract_columns(client):
+    rows = client.get("/data/lots/ABC123/die", params={"wafer_id": "ABC123_W01"}).json()
+    assert rows and all(r["wafer_id"] == "ABC123_W01" for r in rows)
+    assert {"chip_id", "die_x", "die_y", "site", "tester_id", "hard_bin", "VTH_P1"} <= set(rows[0])
+    # short form is accepted too (what a developer types by hand)
+    short = client.get("/data/lots/ABC123/die", params={"wafer_id": "W01"}).json()
+    assert len(short) == len(rows)
+
+
+def test_lot_wafers_and_bins_summaries(client):
+    wafers = client.get("/data/lots/ABC123/wafers").json()
+    assert len(wafers) == 25 and {"wafer_id", "yield_pct", "tester_id"} <= set(wafers[0])
+    bins = client.get("/data/lots/ABC123/bins").json()
+    assert bins and {"wafer_id", "die_count"} <= set(bins[0])
+
+
+def test_lot_data_unknown_lot_is_404(client):
+    assert client.get("/data/lots/NOPE/die").status_code == 404
+    assert client.get("/data/lots/NOPE/wafers").status_code == 404

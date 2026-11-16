@@ -33,6 +33,21 @@ def estimate_row_count(sql: str) -> int:
         conn.close()
 
 
+def read_lot_tables(lot_id: str) -> dict[str, pd.DataFrame]:
+    """Per-lot read-only summaries for the MCP package data API
+    (GET /data/lots/{lot_id}/wafers|bins — docs/mcp/TOOL_CONTRACT.md). Kept
+    here so the SQL stays in the tool module, not in a route."""
+    conn = _connect()
+    try:
+        return {
+            "lot": pd.read_sql("SELECT * FROM lot WHERE lot_id = ?", conn, params=(lot_id,)),
+            "wafers": pd.read_sql("SELECT * FROM wafer WHERE lot_id = ?", conn, params=(lot_id,)),
+            "bins": pd.read_sql("SELECT * FROM bin_summary WHERE lot_id = ?", conn, params=(lot_id,)),
+        }
+    finally:
+        conn.close()
+
+
 @tool("yield_db.query", location="REMOTE", approval="conditional",
       description="Yield/EDS DB SELECT 조회 (조건부 승인: 100만 행 초과)")
 def run(ctx: ToolContext, sql: str) -> ToolResult:

@@ -18,6 +18,7 @@ const NAV_ITEMS = [
 // the admin-token work deferred to the deployment phase.
 const DEV_ITEMS = [
   { to: "/agents", label: "Agent (tool 바인딩)", icon: "🤖" },
+  { to: "/mcp-packages", label: "MCP Package 제출", icon: "📦" },
 ];
 
 function linkClass(isActive: boolean, compact = false): string {
